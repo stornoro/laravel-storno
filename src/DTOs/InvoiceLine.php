@@ -11,6 +11,7 @@ class InvoiceLine
         public float $vatRate,
         public string $unitOfMeasure = 'buc',
         public ?string $productCode = null,
+        public ?string $vatCategoryCode = null, // 'S'|'Z'|'E'|'AE'|'K'|'G'|'O'
     ) {}
 
     public function toArray(): array
@@ -25,6 +26,10 @@ class InvoiceLine
 
         if ($this->productCode !== null) {
             $data['productCode'] = $this->productCode;
+        }
+
+        if ($this->vatCategoryCode !== null) {
+            $data['vatCategoryCode'] = $this->vatCategoryCode;
         }
 
         return $data;

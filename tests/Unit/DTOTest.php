@@ -100,6 +100,7 @@ class DTOTest extends TestCase
         $this->assertSame(19.0, $array['vatRate']);
         $this->assertSame('buc', $array['unitOfMeasure']);
         $this->assertArrayNotHasKey('productCode', $array);
+        $this->assertArrayNotHasKey('vatCategoryCode', $array);
     }
 
     public function test_invoice_line_with_product_code(): void
@@ -117,6 +118,13 @@ class DTOTest extends TestCase
 
         $this->assertSame('pcs', $array['unitOfMeasure']);
         $this->assertSame('SKU-001', $array['productCode']);
+    }
+
+    public function test_invoice_line_with_vat_category_code(): void
+    {
+        $line = new InvoiceLine('Service', 1, 100, 0, vatCategoryCode: 'O');
+
+        $this->assertSame('O', $line->toArray()['vatCategoryCode']);
     }
 
     // -----------------------------------------------------------------------
@@ -174,6 +182,8 @@ class DTOTest extends TestCase
         $this->assertArrayNotHasKey('documentSeriesId', $array);
         $this->assertArrayNotHasKey('language', $array);
         $this->assertArrayNotHasKey('notes', $array);
+        $this->assertArrayNotHasKey('collect', $array);
+        $this->assertArrayNotHasKey('platitorTva', $array);
     }
 
     public function test_invoice_to_array_with_all_optional_fields(): void
@@ -192,6 +202,8 @@ class DTOTest extends TestCase
             documentSeriesId: 'series-uuid',
             language: 'ro',
             notes: 'Thank you',
+            collect: ['type' => 'card', 'issueDate' => '2026-04-04'],
+            platitorTva: false,
         );
 
         $array = $invoice->toArray();
@@ -203,6 +215,8 @@ class DTOTest extends TestCase
         $this->assertSame('series-uuid', $array['documentSeriesId']);
         $this->assertSame('ro', $array['language']);
         $this->assertSame('Thank you', $array['notes']);
+        $this->assertSame(['type' => 'card', 'issueDate' => '2026-04-04'], $array['collect']);
+        $this->assertFalse($array['platitorTva']);
     }
 
     // -----------------------------------------------------------------------

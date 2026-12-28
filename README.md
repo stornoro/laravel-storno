@@ -178,6 +178,9 @@ $result = Storno::createClient(new Client(
 // Get client by ID
 $client = Storno::getClient('client-uuid');
 
+// Update a client (send only the fields you want to change)
+$result = Storno::updateClient('client-uuid', ['address' => 'Str. Unirii 2', 'city' => 'Cluj-Napoca']);
+
 // ANAF lookup by CUI
 $company = Storno::anafLookup('12345678');
 ```
@@ -200,6 +203,8 @@ $invoice = Storno::createInvoice(new Invoice(
     documentSeriesId: 'series-uuid',
     language: 'ro',
     notes: 'Thank you for your business.',
+    collect: ['type' => 'card', 'issueDate' => '2026-04-04'], // record a payment (default: the full total)
+    platitorTva: true,           // whether your company is a VAT payer
 ));
 
 // Get invoice
@@ -211,9 +216,24 @@ Storno::issueInvoice('invoice-uuid');
 // Submit to e-Factura ANAF
 Storno::submitInvoice('invoice-uuid');
 
+// Refresh the invoice after its client changed (not yet sent to ANAF, or rejected)
+Storno::syncInvoiceClient('invoice-uuid');
+
 // Download PDF (returns raw binary)
 $pdfContent = Storno::downloadPdf('invoice-uuid');
 file_put_contents('/path/to/invoice.pdf', $pdfContent);
+```
+
+If your company is not a VAT payer, send a 0% rate and the `O` category on every line. With a 0% rate alone, Storno uses `Z` (zero rated).
+
+```php
+new InvoiceLine(
+    description: 'Subscription',
+    quantity: 1,
+    unitPrice: 100.00,
+    vatRate: 0,
+    vatCategoryCode: 'O',
+);
 ```
 
 ### Document Series

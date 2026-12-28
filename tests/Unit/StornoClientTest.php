@@ -101,6 +101,30 @@ class StornoClientTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
+    // updateClient
+    // -----------------------------------------------------------------------
+
+    public function test_update_client_patches_only_given_fields(): void
+    {
+        Http::fake([
+            'https://invoices.example.com/api/v1/clients/client-456' => Http::response([
+                'client' => ['id' => 'client-456', 'city' => 'Cluj-Napoca'],
+                'invoicesUpdated' => 0,
+            ], 200),
+        ]);
+
+        $result = $this->client->updateClient('client-456', ['city' => 'Cluj-Napoca']);
+
+        $this->assertSame('Cluj-Napoca', $result['client']['city']);
+
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'PATCH'
+                && $request->url() === 'https://invoices.example.com/api/v1/clients/client-456'
+                && $request->data() === ['city' => 'Cluj-Napoca'];
+        });
+    }
+
+    // -----------------------------------------------------------------------
     // anafLookup
     // -----------------------------------------------------------------------
 
@@ -201,6 +225,29 @@ class StornoClientTest extends TestCase
         $result = $this->client->submitInvoice('inv-789');
 
         $this->assertSame('submitted', $result['invoice']['status']);
+    }
+
+    // -----------------------------------------------------------------------
+    // syncInvoiceClient
+    // -----------------------------------------------------------------------
+
+    public function test_sync_invoice_client_posts_to_correct_endpoint(): void
+    {
+        Http::fake([
+            'https://invoices.example.com/api/v1/invoices/inv-abc/sync-client' => Http::response([
+                'id' => 'inv-abc',
+                'status' => 'rejected',
+            ], 200),
+        ]);
+
+        $result = $this->client->syncInvoiceClient('inv-abc');
+
+        $this->assertSame('inv-abc', $result['id']);
+
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'POST'
+                && $request->url() === 'https://invoices.example.com/api/v1/invoices/inv-abc/sync-client';
+        });
     }
 
     // -----------------------------------------------------------------------
@@ -348,6 +395,38 @@ class StornoClientTest extends TestCase
 
         $this->expectException(StornoApiException::class);
         $this->expectExceptionMessage('API error 404');
+
+        $this->client->getInvoice('bad-id');
+    }
+
+    public function test_api_exception_reads_reason_from_error_key(): void
+    {
+        Http::fake([
+            'https://invoices.example.com/*' => Http::response(['error' => 'Invoice not found.'], 404),
+        ]);
+
+        foreach (['getInvoice', 'downloadPdf', 'deleteWebhook'] as $method) {
+            try {
+                $this->client->{$method}('bad-id');
+                $this->fail('Expected StornoApiException');
+            } catch (StornoApiException $e) {
+                $this->assertSame('API error 404: Invoice not found.', $e->getMessage());
+                $this->assertSame(['error' => 'Invoice not found.'], $e->getResponseBody());
+            }
+        }
+    }
+
+    public function test_api_exception_prefers_message_over_error_code(): void
+    {
+        Http::fake([
+            'https://invoices.example.com/*' => Http::response(
+                ['error' => 'some_code', 'message' => 'Readable reason.'],
+                409
+            ),
+        ]);
+
+        $this->expectException(StornoApiException::class);
+        $this->expectExceptionMessage('API error 409: Readable reason.');
 
         $this->client->getInvoice('bad-id');
     }

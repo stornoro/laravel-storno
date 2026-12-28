@@ -6,6 +6,7 @@ class Invoice
 {
     /**
      * @param  InvoiceLine[]  $lines
+     * @param  array{value?: float, type?: string, issueDate?: string, documentNumber?: string, mentions?: string}|null  $collect  Records a payment when the invoice is created
      */
     public function __construct(
         public string $clientId,
@@ -21,6 +22,8 @@ class Invoice
         public ?string $documentSeriesId = null,
         public ?string $language = null,
         public ?string $notes = null,
+        public ?array $collect = null,
+        public ?bool $platitorTva = null,
     ) {}
 
     public function toArray(): array
@@ -66,6 +69,14 @@ class Invoice
 
         if ($this->notes !== null) {
             $data['notes'] = $this->notes;
+        }
+
+        if ($this->collect !== null) {
+            $data['collect'] = $this->collect;
+        }
+
+        if ($this->platitorTva !== null) {
+            $data['platitorTva'] = $this->platitorTva;
         }
 
         return $data;

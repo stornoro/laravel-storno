@@ -52,6 +52,14 @@ class StornoClient
         return $this->get("/api/v1/clients/{$id}");
     }
 
+    /**
+     * Update a client. Send only the fields you want to change.
+     */
+    public function updateClient(string $id, array $data): array
+    {
+        return $this->patch("/api/v1/clients/{$id}", $data);
+    }
+
     public function anafLookup(string $cui): array
     {
         return $this->get('/api/v1/clients/anaf-lookup', ['cui' => $cui]);
@@ -82,6 +90,15 @@ class StornoClient
     }
 
     /**
+     * Refresh the invoice with the current data of its client.
+     * Works until the invoice is uploaded to ANAF, or after ANAF rejects it.
+     */
+    public function syncInvoiceClient(string $id): array
+    {
+        return $this->post("/api/v1/invoices/{$id}/sync-client");
+    }
+
+    /**
      * Download invoice PDF. Returns raw binary content.
      */
     public function downloadPdf(string $id): string
@@ -92,11 +109,7 @@ class StornoClient
                 ->get($this->url("/api/v1/invoices/{$id}/pdf"));
 
             if ($response->failed()) {
-                throw new StornoApiException(
-                    "API error {$response->status()}: {$response->body()}",
-                    $response->status(),
-                    [],
-                );
+                throw $this->apiException($response);
             }
 
             return $response->body();
@@ -144,13 +157,7 @@ class StornoClient
                 ->delete($this->url("/api/v1/webhooks/{$id}"));
 
             if ($response->failed()) {
-                $body = $this->safeJson($response->body());
-                $message = $body['message'] ?? $response->body();
-                throw new StornoApiException(
-                    "API error {$response->status()}: {$message}",
-                    $response->status(),
-                    $body,
-                );
+                throw $this->apiException($response);
             }
         } catch (ConnectionException $e) {
             throw new StornoConnectionException("Connection failed: {$e->getMessage()}", $e);
@@ -210,19 +217,39 @@ class StornoClient
         }
     }
 
+    private function patch(string $path, array $data = []): array
+    {
+        try {
+            $response = $this->buildClient()->patch($this->url($path), $data);
+
+            return $this->handleResponse($response);
+        } catch (ConnectionException $e) {
+            throw new StornoConnectionException("Connection failed: {$e->getMessage()}", $e);
+        }
+    }
+
     private function handleResponse(\Illuminate\Http\Client\Response $response): array
     {
         if ($response->failed()) {
-            $body = $this->safeJson($response->body());
-            $message = $body['message'] ?? $response->body();
-            throw new StornoApiException(
-                "API error {$response->status()}: {$message}",
-                $response->status(),
-                $body,
-            );
+            throw $this->apiException($response);
         }
 
         return $response->json() ?? [];
+    }
+
+    /**
+     * The API sends the reason in `error`; a few endpoints send `message`, sometimes next to an error code.
+     */
+    private function apiException(\Illuminate\Http\Client\Response $response): StornoApiException
+    {
+        $body = $this->safeJson($response->body());
+        $message = $body['message'] ?? $body['error'] ?? null;
+
+        if (! is_string($message)) {
+            $message = $response->body();
+        }
+
+        return new StornoApiException("API error {$response->status()}: {$message}", $response->status(), $body);
     }
 
     private function safeJson(string $body): array
